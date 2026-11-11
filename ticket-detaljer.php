@@ -1,37 +1,35 @@
 <?php
-require __DIR__ . '/tickets.php';
+require_once __DIR__ . '/includes/bootstrap.php';
+require_role();
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-if (!$id) {
-    $id = array_key_first($_SESSION['tickets']);
+$ticket = $ticketService->find((int) $id);
+if (!$ticket) {
+    http_response_code(404);
+    $ticket = null;
 }
-
-$ticket = $_SESSION['tickets'][$id] ?? null;
 $error = '';
-$notice = '';
+$notice = flash_notice();
+$reply = '';
+$newStatus = $ticket['status'] ?? '';
 
 if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $reply = is_string($_POST['reply'] ?? null) ? trim($_POST['reply']) : '';
     $newStatus = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
 
-    if (!valid_token()) {
+    if ($user['role'] !== 'admin') {
+        http_response_code(403);
+        $error = 'Bare admin kan svare og endre status.';
+    } elseif (!valid_token()) {
         $error = 'Skjemaet har utløpt. Last siden på nytt og prøv igjen.';
-    } elseif (!in_array($newStatus, $statuses, true)) {
-        $error = 'Velg en gyldig status.';
-    } elseif ($reply === '' && $newStatus === $ticket['status']) {
-        $error = 'Skriv et svar eller velg en annen status.';
     } else {
-        if ($reply !== '') {
-            add_history($ticket, $reply, 'reply');
+        try {
+            $ticketService->update((int) $id, $reply, $newStatus);
+            $_SESSION['notice'] = 'Endringene er lagret i demoen.';
+            redirect('ticket-detaljer.php?id=' . $id);
+        } catch (DomainException $exception) {
+            $error = $exception->getMessage();
         }
-
-        if ($newStatus !== $ticket['status']) {
-            add_history($ticket, 'Status endret fra ' . $ticket['status'] . ' til ' . $newStatus . '.', 'event');
-            $ticket['status'] = $newStatus;
-        }
-
-        $_SESSION['tickets'][$id] = $ticket;
-        $notice = 'Endringene er lagret i demoen.';
     }
 }
 ?>
@@ -44,19 +42,18 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<?php include 'header.html'; ?>
+<?php include __DIR__ . '/includes/header.php'; ?>
 
 <main class="container">
-    <p><a href="admin.php">← Tilbake til admin</a></p>
+    <p><a href="<?= $user['role'] === 'admin' ? 'admin.php' : 'mine-saker.php' ?>">← Tilbake til saksoversikten</a></p>
 
     <?php if (!$ticket): ?>
         <section class="box">
             <h1>Fant ikke saken</h1>
-            <p>Velg en sak fra adminoversikten.</p>
+            <p>Velg en sak fra saksoversikten.</p>
         </section>
     <?php else: ?>
         <h1>Sak #<?= $id ?> – <?= escape($ticket['subject']) ?></h1>
-        <p>Dette er en forenklet detaljside med eksempeldata for Sprint 1.</p>
 
         <?php if ($error): ?>
             <p class="notice error" role="alert"><?= escape($error) ?></p>
@@ -75,6 +72,9 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 <dt>Prioritet</dt><dd><?= escape($ticket['priority']) ?></dd>
                 <dt>Ansvarlig</dt><dd><?= escape($ticket['owner'] ?: 'Ikke tildelt') ?></dd>
                 <dt>Status</dt><dd><?= escape($ticket['status']) ?></dd>
+                <?php if (!empty($ticket['attachment'])): ?>
+                    <dt>Vedlegg</dt><dd><a href="vedlegg.php?id=<?= $id ?>">Last ned <?= escape($ticket['attachment']['name']) ?></a></dd>
+                <?php endif; ?>
             </dl>
         </section>
 
@@ -93,18 +93,19 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             </ol>
         </section>
 
+        <?php if ($user['role'] === 'admin'): ?>
         <section class="box form-box">
             <h2>Svar eller endre status</h2>
             <form method="post" action="ticket-detaljer.php?id=<?= $id ?>">
                 <input type="hidden" name="csrf" value="<?= escape($_SESSION['csrf']) ?>">
 
                 <label for="reply">Nytt svar</label>
-                <textarea id="reply" name="reply" rows="5" placeholder="Skriv et svar til kunden"></textarea>
+                <textarea id="reply" name="reply" rows="5" maxlength="5000" placeholder="Skriv et svar til kunden"><?= escape($reply) ?></textarea>
 
                 <label for="status">Status</label>
                 <select id="status" name="status">
                 <?php foreach ($statuses as $status): ?>
-                    <option value="<?= escape($status) ?>" <?= $ticket['status'] === $status ? 'selected' : '' ?>>
+                    <option value="<?= escape($status) ?>" <?= $newStatus === $status ? 'selected' : '' ?>>
                         <?= escape($status) ?>
                     </option>
                 <?php endforeach; ?>
@@ -113,6 +114,7 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 <button type="submit">Lagre</button>
             </form>
         </section>
+        <?php endif; ?>
     <?php endif; ?>
 </main>
 </body>

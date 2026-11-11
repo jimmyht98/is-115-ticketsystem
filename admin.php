@@ -1,7 +1,27 @@
 <?php
-require __DIR__ . '/tickets.php';
-$tickets = $_SESSION['tickets'];
+require_once __DIR__ . '/includes/bootstrap.php';
+require_role('admin');
+$error = '';
+$notice = flash_notice();
+
+// Håndter innsending av skjema for å ta en sak
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $id = filter_var(post_text('ticket_id'), FILTER_VALIDATE_INT);
+    if (!valid_token()) {
+        $error = 'Skjemaet har utløpt. Last siden på nytt og prøv igjen.';
+    } else {
+        try {
+            $ticketService->assign((int) $id);
+            $_SESSION['notice'] = 'Du har tatt sak #' . $id . '.';
+            redirect('admin.php');
+        } catch (DomainException $exception) {
+            $error = $exception->getMessage();
+        }
+    }
+}
+$tickets = $ticketService->visible();
 ?>
+
 <!DOCTYPE html>
 <html lang="nb">
 <head>
@@ -11,10 +31,12 @@ $tickets = $_SESSION['tickets'];
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<?php include 'header.html'; ?>
+<?php include __DIR__ . '/includes/header.php'; ?>
 
 <main class="container">
     <h1>Admin – alle saker</h1>
+    <?php if ($error): ?><p class="notice error" role="alert"><?= escape($error) ?></p><?php endif; ?>
+    <?php if ($notice): ?><p class="notice" role="status"><?= escape($notice) ?></p><?php endif; ?>
     <p>En enkel oversikt for supportbehandlere.</p>
     <section>
         <h2>Saksoversikt</h2>

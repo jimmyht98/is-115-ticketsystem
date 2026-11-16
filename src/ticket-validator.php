@@ -4,6 +4,7 @@ namespace Saklig;
 /** Samler skjemareglene slik at alle innganger bruker samme validering */
 final class TicketValidator
 {
+    /** Returnerer en liste med feilmeldinger; tom liste betyr at feltene er gyldige. */
     public static function validate(array $values, array $categories): array
     {
         $errors = [];

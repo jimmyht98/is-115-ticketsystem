@@ -9,7 +9,8 @@ require_once __DIR__ . '/../src/ticket-service.php';
 require_once __DIR__ . '/functions.php';
 
 \Saklig\Sikkerhet::startSession();
-$auth = new \Saklig\Auth(require __DIR__ . '/../config/users.php');
+// Variablene under er tilgjengelige i alle sider og include-filer som laster bootstrap.
+$auth = new \Saklig\Auth();
 $repository = new \Saklig\TicketRepository();
 $ticketService = new \Saklig\TicketService($repository, $auth);
 $user = $auth->user();

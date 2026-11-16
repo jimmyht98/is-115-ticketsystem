@@ -1,9 +1,11 @@
 <?php
+// Viser én sak med detaljer og historikk. Kunden kan lese egne saker; admin kan i tillegg svare og endre status.
 require_once __DIR__ . '/includes/bootstrap.php';
 require_role();
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $ticket = $ticketService->find((int) $id);
+// find() gir null både for ukjente saker og saker brukeren ikke har tilgang til.
 if (!$ticket) {
     http_response_code(404);
     $ticket = null;
@@ -17,6 +19,7 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $reply = is_string($_POST['reply'] ?? null) ? trim($_POST['reply']) : '';
     $newStatus = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
 
+    // Skjemaet vises bare for admin, men rollen kontrolleres også her og i TicketService.
     if ($user['role'] !== 'admin') {
         http_response_code(403);
         $error = 'Bare admin kan svare og endre status.';
@@ -25,7 +28,7 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } else {
         try {
             $ticketService->update((int) $id, $reply, $newStatus);
-            $_SESSION['notice'] = 'Endringene er lagret i demoen.';
+            $_SESSION['notice'] = 'Endringene er lagret.';
             redirect('ticket-detaljer.php?id=' . $id);
         } catch (DomainException $exception) {
             $error = $exception->getMessage();
@@ -39,13 +42,13 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Saksdetaljer · Saklig</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 </head>
 <body>
 <?php include __DIR__ . '/includes/header.php'; ?>
 
-<main class="container">
-    <p><a href="<?= $user['role'] === 'admin' ? 'admin.php' : 'mine-saker.php' ?>">← Tilbake til saksoversikten</a></p>
+<main class="container" id="innhold">
+    <a class="back-link" href="<?= $user['role'] === 'admin' ? 'admin.php' : 'mine-saker.php' ?>">← Tilbake til saksoversikten</a>
 
     <?php if (!$ticket): ?>
         <section class="box">
@@ -53,7 +56,13 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             <p>Velg en sak fra saksoversikten.</p>
         </section>
     <?php else: ?>
-        <h1>Sak #<?= $id ?> – <?= escape($ticket['subject']) ?></h1>
+        <div class="ticket-head">
+            <div>
+                <p class="eyebrow">Sak #<?= $id ?></p>
+                <h1><span class="sr-only">Sak #<?= $id ?> – </span><?= escape($ticket['subject']) ?></h1>
+            </div>
+            <span class="badge <?= status_class($ticket['status']) ?>"><span class="sr-only">Status: </span><?= escape($ticket['status']) ?></span>
+        </div>
 
         <?php if ($error): ?>
             <p class="notice error" role="alert"><?= escape($error) ?></p>
@@ -66,23 +75,24 @@ if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         <section class="box">
             <h2>Om saken</h2>
             <dl class="ticket-info">
-                <dt>Kunde</dt><dd><?= escape($ticket['customer']) ?></dd>
-                <dt>E-post</dt><dd><?= escape($ticket['email']) ?></dd>
-                <dt>Kategori</dt><dd><?= escape($ticket['category']) ?></dd>
-                <dt>Prioritet</dt><dd><?= escape($ticket['priority']) ?></dd>
-                <dt>Ansvarlig</dt><dd><?= escape($ticket['owner'] ?: 'Ikke tildelt') ?></dd>
-                <dt>Status</dt><dd><?= escape($ticket['status']) ?></dd>
+                <div><dt>Kunde</dt><dd><?= escape($ticket['customer']) ?></dd></div>
+                <div><dt>E-post</dt><dd><?= escape($ticket['email']) ?></dd></div>
+                <div><dt>Kategori</dt><dd><?= escape($ticket['category']) ?></dd></div>
+                <div><dt>Prioritet</dt><dd<?= $ticket['priority'] === 'Høy' ? ' class="high"' : '' ?>><?= escape($ticket['priority']) ?></dd></div>
+                <div><dt>Ansvarlig</dt><dd><?= escape($ticket['owner'] ?: 'Ikke tildelt') ?></dd></div>
+                <div><dt>Status</dt><dd><span class="badge <?= status_class($ticket['status']) ?>"><?= escape($ticket['status']) ?></span></dd></div>
                 <?php if (!empty($ticket['attachment'])): ?>
-                    <dt>Vedlegg</dt><dd><a href="vedlegg.php?id=<?= $id ?>">Last ned <?= escape($ticket['attachment']['name']) ?></a></dd>
+                    <div><dt>Vedlegg</dt><dd><a href="vedlegg.php?id=<?= $id ?>">Last ned <?= escape($ticket['attachment']['name']) ?></a></dd></div>
                 <?php endif; ?>
             </dl>
         </section>
 
         <section class="box">
             <h2>Meldinger og historikk</h2>
+            <?php // Kundemeldinger til venstre, svar fra support til høyre og hendelser (tildeling, statusendring) midtstilt. ?>
             <ol class="messages">
             <?php foreach ($ticket['history'] as $entry): ?>
-                <li class="message">
+                <li class="message <?= ['reply' => 'staff', 'event' => 'event'][$entry['type'] ?? ''] ?? '' ?>">
                     <p class="message-heading">
                         <strong><?= escape($entry['author']) ?></strong>
                         <span><?= escape(date('d.m.Y H:i', strtotime($entry['time']))) ?></span>

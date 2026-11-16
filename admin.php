@@ -1,4 +1,5 @@
 <?php
+// Supportens oversikt over alle saker, med nøkkeltall og knapp for å ta en ledig sak.
 require_once __DIR__ . '/includes/bootstrap.php';
 require_role('admin');
 $error = '';
@@ -20,6 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $tickets = $ticketService->visible();
+// Nøkkeltall øverst gir behandleren rask oversikt over hva som krever handling.
+$counts = array_count_values(array_column($tickets, 'status'));
+$unassigned = count(array_filter($tickets, static fn(array $ticket): bool => $ticket['owner'] === '' && $ticket['status'] !== 'Løst'));
 ?>
 
 <!DOCTYPE html>
@@ -28,16 +32,27 @@ $tickets = $ticketService->visible();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin · Saklig</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 </head>
 <body>
 <?php include __DIR__ . '/includes/header.php'; ?>
 
-<main class="container">
-    <h1>Admin – alle saker</h1>
+<main class="container" id="innhold">
+    <div class="page-head">
+        <div>
+            <p class="eyebrow">Saklig support</p>
+            <h1>Admin – alle saker</h1>
+            <p>En enkel oversikt for supportbehandlere.</p>
+        </div>
+    </div>
     <?php if ($error): ?><p class="notice error" role="alert"><?= escape($error) ?></p><?php endif; ?>
     <?php if ($notice): ?><p class="notice" role="status"><?= escape($notice) ?></p><?php endif; ?>
-    <p>En enkel oversikt for supportbehandlere.</p>
+    <ul class="stats" aria-label="Nøkkeltall">
+        <li class="<?= $unassigned ? 'attention' : '' ?>"><span class="value"><?= $unassigned ?></span><span class="label">Venter på behandler</span></li>
+        <li><span class="value"><?= $counts['Åpen'] ?? 0 ?></span><span class="label">Åpne</span></li>
+        <li><span class="value"><?= $counts['Under behandling'] ?? 0 ?></span><span class="label">Under behandling</span></li>
+        <li><span class="value"><?= $counts['Løst'] ?? 0 ?></span><span class="label">Løst</span></li>
+    </ul>
     <section>
         <h2>Saksoversikt</h2>
         <div class="table-scroll box">
@@ -72,10 +87,11 @@ $tickets = $ticketService->visible();
                                 <?= escape($ticket['status']) ?>
                             </span>
                         </td>
-                        <td><?= escape($ticket['owner'] ?: 'Ikke tildelt') ?></td>
+                        <td<?= $ticket['owner'] === '' ? ' class="unassigned"' : '' ?>><?= escape($ticket['owner'] ?: 'Ikke tildelt') ?></td>
                         <td>
                             <div class="actions">
                                 <a class="button secondary" href="ticket-detaljer.php?id=<?= $id ?>">Åpne sak</a>
+                                <?php // «Ta saken» vises bare for saker uten ansvarlig. TicketService kontrollerer det samme på serveren. ?>
                                 <?php if ($ticket['owner'] === ''): ?>
                                     <form method="post">
                                         <input type="hidden" name="csrf" value="<?= escape($_SESSION['csrf']) ?>">
@@ -89,7 +105,7 @@ $tickets = $ticketService->visible();
                 <?php endforeach; ?>
 
                 <?php if (empty($tickets)): ?>
-                    <tr><td colspan="5">Ingen saker å vise ennå.</td></tr>
+                    <tr><td colspan="5" class="empty">Ingen saker å vise ennå.</td></tr>
                 <?php endif; ?>
 
                 </tbody>

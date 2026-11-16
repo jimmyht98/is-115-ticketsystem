@@ -1,7 +1,9 @@
 <?php
-require_once __DIR__ . '/includes/bootstrap.php';
+// Behandler skjemaet for ny sak i index.php. Kjøres før HTML, slik at redirect er mulig.
+require_once __DIR__ . '/bootstrap.php';
 require_role('kunde');
 
+// Navn og e-post fylles ut fra kontoen, men kunden kan endre kontaktinformasjonen.
 $values = ['navn' => $user['name'], 'epost' => $user['email'],
     'kategori' => '', 'emne' => '', 'beskrivelse' => ''];
 $errors = [];

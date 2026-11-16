@@ -6,6 +6,7 @@ use finfo;
 /** Leser bare ekte HTTP-opplastinger; klientens MIME-type og filsti stoles ikke på */
 final class Vedlegg
 {
+    /** Validerer en opplastet fil og returnerer navn, MIME-type og innhold. Feil legges i $errors. */
     public static function read(mixed $file, array &$errors): ?array 
     {
         if ($file === null) {
@@ -47,7 +48,7 @@ final class Vedlegg
             'image/png' => ['png'],
         ];
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-        $originalName = is_string($file['name'] ?? null) ? $file['name'] : '';
+        $originalName = self::filename(is_string($file['name'] ?? null) ? $file['name'] : '');
         $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
 
         if (!isset($allowedTypes[$mime]) || !in_array($extension, $allowedTypes[$mime], true)) {
@@ -66,12 +67,39 @@ final class Vedlegg
             return null;
         }
 
-        // Binærdata lagres i serverens sesjon, uten offentlig filsti
+        // Binærdata lagres i databasen, uten offentlig filsti
         return [
-            'name' => 'vedlegg.' . $extension,
+            'name' => $originalName,
             'mime' => $mime,
             'data' => $data,
         ];
+    }
+
+    /** Lager et trygt visningsnavn av filnavnet fra nettleseren. */
+    public static function filename(string $name): string
+    {
+        // Filnavnet er kun metadata: fjern stier og usynlige kontrolltegn.
+        $name = mb_convert_encoding($name, 'UTF-8', 'UTF-8');
+        $name = basename(str_replace('\\', '/', $name));
+        $name = trim(preg_replace('/[\p{Cc}\p{Cf}]/u', '', $name), " .");
+        if ($name === '') return 'vedlegg';
+
+        // Databasen har plass til 100 tegn. Behold filendelsen ved forkorting.
+        if (mb_strlen($name, 'UTF-8') > 100) {
+            $extension = pathinfo($name, PATHINFO_EXTENSION);
+            $suffix = $extension !== '' && mb_strlen($extension, 'UTF-8') <= 10 ? '.' . $extension : '';
+            $name = mb_substr($name, 0, 100 - mb_strlen($suffix, 'UTF-8'), 'UTF-8') . $suffix;
+        }
+        return $name;
+    }
+
+    /** Bygger nedlastingsheaderen med originalt filnavn. */
+    public static function contentDisposition(string $name): string
+    {
+        $name = self::filename($name);
+        // ASCII-reserve for eldre nettlesere; filename* bevarer norske tegn og emoji.
+        $fallback = preg_replace('/[^A-Za-z0-9._ -]/', '_', $name);
+        return 'attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($name);
     }
 
 }

@@ -50,7 +50,7 @@ require __DIR__ . '/includes/create-ticket.php'; ?>
                 <textarea id="beskrivelse" name="beskrivelse" rows="5" required minlength="10" maxlength="5000"><?= escape($values['beskrivelse']) ?></textarea>
 
                 <label for="vedlegg">Vedlegg <span class="optional">(valgfritt)</span></label>
-                <p id="filhjelp" class="hint">PDF, JPG eller PNG. Maksimalt 2 MB.</p>
+                <p id="filhjelp" class="hint">PDF, JPG eller PNG. Maksimalt 6 MB.</p>
                 <input id="vedlegg" type="file" name="vedlegg" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="filhjelp">
 
                 <button type="submit" name="submit">Send inn henvendelse</button>

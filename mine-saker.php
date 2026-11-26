@@ -3,7 +3,11 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 require_role('kunde');
 $tickets = $ticketService->visible();
-krsort($tickets); // Nyeste sak først (høyeste saksnummer).
+$lastVisitedTicket = \Saklig\LastVisitedTicket::visible($user['id'], $_COOKIE, $tickets);
+$totalTickets = count($tickets);
+$ticketList = new \Saklig\TicketList($_GET, $statuses);
+$tickets = $ticketList->apply($tickets);
+$listUrl = 'mine-saker.php';
 $notice = flash_notice();
 ?>
 
@@ -25,7 +29,9 @@ $notice = flash_notice();
         </div>
         <a class="button" href="index.php">Opprett ny sak</a>
     </div>
+    <?php include __DIR__ . '/includes/last-visited-ticket.php'; ?>
     <?php if ($notice): ?><p class="notice" role="status"><?= escape($notice) ?></p><?php endif; ?>
+    <?php include __DIR__ . '/includes/ticket-filters.php'; ?>
     <div class="table-scroll box">
     <table>
         <caption class="sr-only">Dine innsendte saker</caption>
@@ -49,7 +55,7 @@ $notice = flash_notice();
             </tr>
         <?php endforeach; ?>
         <?php // Tom tilstand: vis veien videre i stedet for en tom tabell. ?>
-        <?php if (!$tickets): ?><tr><td colspan="5" class="empty"><p>Du har ingen saker ennå.</p><a class="button secondary" href="index.php">Opprett din første sak</a></td></tr><?php endif; ?>
+        <?php if (!$tickets): ?><tr><td colspan="5" class="empty"><?php if ($totalTickets): ?><p>Ingen saker passer til søket eller filteret.</p><a class="button secondary" href="mine-saker.php">Vis alle mine saker</a><?php else: ?><p>Du har ingen saker ennå.</p><a class="button secondary" href="index.php">Opprett din første sak</a><?php endif; ?></td></tr><?php endif; ?>
         </tbody>
     </table>
     </div>

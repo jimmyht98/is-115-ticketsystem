@@ -10,6 +10,10 @@ if (!$ticket) {
     http_response_code(404);
     $ticket = null;
 }
+// Husk bare vellykkede sidebesøk, aldri ukjente eller utilgjengelige saker.
+if ($ticket && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    \Saklig\LastVisitedTicket::remember($user['id'], (int) $id);
+}
 $error = '';
 $notice = flash_notice();
 $reply = '';

@@ -257,3 +257,11 @@ tbody td:has(> a:not(.button)) { min-width: 13rem; }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }
+
+/* Samme søkefelt og filtre på kunde- og adminoversikten. */
+.ticket-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
+.ticket-filters label { margin-top: 0; }
+.ticket-filters .actions { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+    .ticket-filters { grid-template-columns: minmax(0, 1fr); }
+}

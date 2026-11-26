@@ -27,7 +27,7 @@ final class Vedlegg
                 break;
 
             default:
-                $errors[] = 'Vedlegget kunne ikke lastes opp. Maksimal størrelse er 2 MB (og begrenses også av PHP-oppsettet).';
+                $errors[] = 'Vedlegget kunne ikke lastes opp. Maksimal størrelse er 6 MB (og begrenses også av PHP-oppsettet).';
                 return null;
         }
 
@@ -35,10 +35,11 @@ final class Vedlegg
             $errors[] = 'Ugyldig opplasting.';
             return null;
         }
-
+        
+        // Filstørrelse og type sjekkes først, før filinnholdet leses
         $size = filesize($file['tmp_name']);
-        if (!$size || $size > 2 * 1024 * 1024) {
-            $errors[] = 'Vedlegget må være mellom 1 byte og 2 MB.';
+        if (!$size || $size > 6 * 1024 * 1024) {
+            $errors[] = 'Vedlegget må være mellom 1 byte og 6 MB.';
             return null;
         }
 

@@ -2,6 +2,8 @@
 // Supportens oversikt over alle saker, med nøkkeltall og knapp for å ta en ledig sak.
 require_once __DIR__ . '/includes/bootstrap.php';
 require_role('admin');
+$ticketList = new \Saklig\TicketList($_GET, $statuses);
+$listUrl = 'admin.php';
 $error = '';
 $notice = flash_notice();
 
@@ -14,16 +16,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $ticketService->assign((int) $id);
             $_SESSION['notice'] = 'Du har tatt sak #' . $id . '.';
-            redirect('admin.php');
+            redirect('admin.php?' . $ticketList->queryString());
         } catch (DomainException $exception) {
             $error = $exception->getMessage();
         }
     }
 }
 $tickets = $ticketService->visible();
+$lastVisitedTicket = \Saklig\LastVisitedTicket::visible($user['id'], $_COOKIE, $tickets);
 // Nøkkeltall øverst gir behandleren rask oversikt over hva som krever handling.
 $counts = array_count_values(array_column($tickets, 'status'));
 $unassigned = count(array_filter($tickets, static fn(array $ticket): bool => $ticket['owner'] === '' && $ticket['status'] !== 'Løst'));
+// Nøkkeltallene gjelder alle tilgjengelige saker; treffantallet gjelder det valgte filteret.
+$totalTickets = count($tickets);
+$tickets = $ticketList->apply($tickets);
 ?>
 
 <!DOCTYPE html>
@@ -46,6 +52,7 @@ $unassigned = count(array_filter($tickets, static fn(array $ticket): bool => $ti
         </div>
     </div>
     <?php if ($error): ?><p class="notice error" role="alert"><?= escape($error) ?></p><?php endif; ?>
+    <?php include __DIR__ . '/includes/last-visited-ticket.php'; ?>
     <?php if ($notice): ?><p class="notice" role="status"><?= escape($notice) ?></p><?php endif; ?>
     <ul class="stats" aria-label="Nøkkeltall">
         <li class="<?= $unassigned ? 'attention' : '' ?>"><span class="value"><?= $unassigned ?></span><span class="label">Venter på behandler</span></li>
@@ -55,6 +62,7 @@ $unassigned = count(array_filter($tickets, static fn(array $ticket): bool => $ti
     </ul>
     <section>
         <h2>Saksoversikt</h2>
+        <?php include __DIR__ . '/includes/ticket-filters.php'; ?>
         <div class="table-scroll box">
             <table>
                 <caption class="sr-only">Alle saker med kunde, prioritet, status, ansvarlig og handlinger</caption>
@@ -105,7 +113,7 @@ $unassigned = count(array_filter($tickets, static fn(array $ticket): bool => $ti
                 <?php endforeach; ?>
 
                 <?php if (empty($tickets)): ?>
-                    <tr><td colspan="5" class="empty">Ingen saker å vise ennå.</td></tr>
+                    <tr><td colspan="5" class="empty"><?php if ($totalTickets): ?>Ingen saker passer til søket eller filteret. <a href="admin.php">Vis alle saker</a><?php else: ?>Ingen saker å vise ennå.<?php endif; ?></td></tr>
                 <?php endif; ?>
 
                 </tbody>

@@ -53,7 +53,7 @@ inn-/utlogging. Passordversjonen sjekkes mot databasen for å ugyldiggjøre gaml
 sesjoner etter passordbytte. Passord trimmes ikke; samme validering brukes ved
 registrering og passordbytte.
 
-Vedlegg begrenses til PDF/JPG/PNG på 2 MB, med kontroll av både MIME-type og endelse.
+Vedlegg begrenses til PDF/JPG/PNG på 6 MB, med kontroll av både MIME-type og endelse.
 Originalnavnet bevares som metadata, med stier og kontrolltegn fjernet. Navn over
 100 tegn forkortes med filendelsen intakt. UTF-8-navn sendes i `filename*` ved nedlasting.
 Vedlegg lagres i databasen og leveres kun gjennom autentisert nedlasting, uten offentlig

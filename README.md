@@ -30,11 +30,12 @@ demonstrasjon, ikke satt opp som en offentlig produksjonstjeneste.
 | Område | Kunde | Administrator/support |
 |---|---|---|
 | Konto | Registrere seg, logge inn og tilbakestille passord | Logge inn med egen adminkonto og tilbakestille passord |
-| Saksoversikt | Se egne saker under **Mine saker** | Se alle saker, med nøkkeltall øverst |
+| Saksoversikt | Søk i egne saker etter navn, saksnummer eller emne; filtrer på status og sorter stigende/synkende | Samme søk og filtre for alle saker, med nøkkeltall øverst |
 | Ny sak | Sende inn navn, e-post, kategori, emne, beskrivelse og vedlegg | – |
 | Saksbehandling | Lese svar, historikk og status | Ta en ledig sak, svare og endre status |
 | Vedlegg | Laste opp og ned vedlegg til egne saker | Laste ned vedlegg til alle saker |
 | Varsler | Bekreftelse på ny sak og varsel ved svar/statusendring | Varsel om nye saker |
+| Snarvei | Lenke til sist besøkte sak øverst i **Mine saker** | Lenke til sist besøkte sak øverst i adminoversikten |
 
 - **Statuser:** Åpen, Under behandling, Løst.
 - **Kategorier:** Teknisk støtte, Betaling og faktura, Generelt.
@@ -61,8 +62,8 @@ panelet til en smal topplinje.
 |---|---|
 | Toppfelt | Følger med ved rulling, markerer aktiv side og viser hvem som er innlogget |
 | Opprett sak | Skjema med en «Slik fungerer det»-boks som forklarer saksgangen i tre trinn |
-| Mine saker | Tydelig knapp for ny sak, norsk datoformat og hjelpetekst når listen er tom |
-| Admin | Nøkkeltall (venter på behandler, åpne, under behandling, løst) og dempet «Ikke tildelt» |
+| Mine saker | Tydelig knapp for ny sak, søk/filter/sortering, antall treff, norsk datoformat og hjelpetekst når listen er tom |
+| Admin | Nøkkeltall (venter på behandler, åpne, under behandling, løst), samme søk/filter/sortering og dempet «Ikke tildelt» |
 | Saksdetaljer | Statusmerke ved tittelen og historikk som samtaletråd: kunden til venstre, support til høyre, hendelser midtstilt |
 
 **Tilgjengelighet.** «Hopp til innholdet»-lenke, synlig fokusmarkering, fargede statusmerker
@@ -74,7 +75,7 @@ henter ny CSS automatisk når filen endres.
 
 ## Endringslogg
 
-Prosjektet ble bygget i fire sprinter, og deretter ferdigstilt.
+Prosjektet ble bygget i fem sprinter, ferdigstilt og deretter videreutviklet.
 
 ### Sprint 1 – Sider og navigasjon
 - Grunnleggende HTML-sider for kundeskjema, saksoversikt og saksdetaljer.
@@ -114,6 +115,18 @@ Prosjektet ble bygget i fire sprinter, og deretter ferdigstilt.
   [arkitekturdokumentet](docs/arkitektur.md).
 - **Tester:** automatiserte tester for brukere, saker, e-post og vedlegg.
 
+### Videreutvikling
+- **Søk, filter og sortering:** «Mine saker» og adminoversikten har et felles søkeskjema
+  ([includes/ticket-filters.php](includes/ticket-filters.php)). Søk på kundenavn, emne eller
+  saksnummer, filtrer på status og sorter på saksnummer, kundenavn eller emne. Valgene ligger
+  i adressen, så søket kan bokmerkes og beholdes etter at en sak er tatt. Logikken ligger i
+  klassen `TicketList`.
+- **Sist besøkte sak:** en cookie husker siste sak brukeren åpnet, og oversiktene viser en
+  snarvei til den ([includes/last-visited-ticket.php](includes/last-visited-ticket.php)).
+  Logikken ligger i klassen `LastVisitedTicket`. Se [Sikkerhet og validering](#sikkerhet-og-validering).
+- **Større vedlegg:** grensen er økt fra 2 MB til 6 MB.
+- **Tester:** nye tester for søk/sortering og sist besøkte sak.
+
 ## Teknologi og krav
 
 | Teknologi | Bruk |
@@ -126,8 +139,19 @@ Prosjektet ble bygget i fire sprinter, og deretter ferdigstilt.
 | Mailpit | Lokal testinnboks for e-post |
 | Git | Versjonskontroll |
 
-Vedlegg kan være PDF, JPG/JPEG eller PNG på inntil **2 MB**. PHPs `upload_max_filesize`
-må tillate dette, og `post_max_size` må være større enn filen pluss skjemaet, for eksempel `8M`.
+Vedlegg kan være PDF, JPG/JPEG eller PNG på inntil **6 MB**. Tre innstillinger utenfor
+prosjektet må tillate dette:
+
+| Innstilling | Fil i XAMPP (Mac) | Krav | Eksempel |
+|---|---|---|---|
+| `upload_max_filesize` | `/Applications/XAMPP/xamppfiles/etc/php.ini` | Minst 6 MB | `8M` |
+| `post_max_size` | Samme `php.ini` | Større enn filen pluss skjemaet | `8M` |
+| `max_allowed_packet` under `[mysqld]` | `/Applications/XAMPP/xamppfiles/etc/my.cnf` | Større enn vedlegget, fordi filen lagres i databasen | `16M` |
+
+XAMPP leveres med `max_allowed_packet=1M` under `[mysqld]`. Da stopper MySQL vedlegg på over
+omtrent 1 MB når saken lagres. Disse filene er ikke en del av Git-repoet, så **alle som kjører
+prosjektet må endre dem på sin egen maskin**. Start Apache og MySQL på nytt i XAMPP etterpå.
+På Windows ligger filene i `C:\xampp\php\php.ini` og `C:\xampp\mysql\bin\my.ini`.
 
 ## Kom i gang
 
@@ -137,7 +161,8 @@ må tillate dette, og `post_max_size` må være større enn filen pluss skjemaet
 2. Start Mailpit i terminalen: `mailpit`.
 3. Åpne nettsiden: `http://localhost/is-115-ticketsystem/`.
 4. Åpne testinnboksen: `http://localhost:8025`.
-5. Logg inn som kunde. Bruk et privat vindu eller en annen nettleser for support.
+5. Registrer en bruker med brukernavn, e-post og passord.
+6. Logg inn som kunde. Bruk et privat vindu eller en annen nettleser for support.
 
 Den lokale administratorkontoen har brukernavnet **support** og e-postadressen
 `support@example.test`. Passordet står ikke i dokumentasjonen. Bruk **Glemt passord**
@@ -149,7 +174,8 @@ Disse stegene gjelder en ny installasjon. Ikke importer skjemaet eller kjør mig
 på nytt i en database som allerede fungerer.
 
 1. Legg mappen `is-115-ticketsystem` i XAMPPs `htdocs`-mappe.
-2. Start Apache og MySQL.
+2. Kontroller opplastingsgrensene i `php.ini` og `my.cnf` (se
+   [Teknologi og krav](#teknologi-og-krav)), og start deretter Apache og MySQL.
 3. Kjør `composer install` i prosjektmappen.
 4. Importer [database/schema.sql](database/schema.sql) i phpMyAdmin. Filen oppretter
    databasen `users` med alle tabeller.
@@ -210,7 +236,9 @@ is-115-ticketsystem/
 │   ├── header.php             Toppfelt med meny for innloggede sider
 │   ├── auth-panel.php         Saklig-panelet på innloggings- og registreringssidene
 │   ├── create-ticket.php      Behandling av skjemaet for ny sak
-│   └── password-fields.php    Felles passordfelt
+│   ├── password-fields.php    Felles passordfelt
+│   ├── ticket-filters.php     Søk, statusfilter og sortering i saksoversiktene
+│   └── last-visited-ticket.php  Snarvei til sist besøkte sak
 ├── src/                       Klassebibliotek (se tabellen under)
 ├── config/                    E-postinnstillinger
 ├── database/
@@ -232,6 +260,8 @@ is-115-ticketsystem/
 | `Vedlegg` | Validering av opplastinger, filnavn og nedlastingsheader |
 | `TicketRepository` | Lagring og lesing av saker i MySQL |
 | `TicketService` | Saksregler, roller, tildeling, svar og status |
+| `TicketList` | Søk, statusfilter og sortering av en allerede tilgangskontrollert saksliste |
+| `LastVisitedTicket` | Cookie for sist besøkte sak, knyttet til kontoen |
 | `TicketNotifications` | Innhold i saksvarsler og håndtering av e-postfeil |
 | `Mailer` | Sending gjennom PHPMailer til Mailpit eller SMTP |
 
@@ -265,6 +295,10 @@ Migreringene er allerede kjørt lokalt.
 - **SQL:** alle verdier sendes som prepared statements. Søkekolonner begrenses til en fast liste.
 - **Passord:** `password_hash`/`password_verify`, 12–72 byte, samme regler ved registrering og bytte.
 - **Roller:** leses fra databasen ved hver forespørsel. Skjema- og sesjonsverdier gir aldri admintilgang.
+- **Søk og filter:** søket kjøres bare på saker brukeren allerede har tilgang til. Søketekst
+  med ugyldig UTF-8 forkastes og kortes ned til 150 tegn. Ukjente status- og sorteringsverdier
+  erstattes med standardvalget.
+- **Sist besøkte sak:** `src/last-visited-ticket.php` setter cookien `saklig_last_ticket` etter et vellykket besøk på en sak. Den varer i 30 dager og inneholder et kontomerke og saksnummer, uten navn eller saksinnhold. «Mine saker» og adminoversikten viser en snarvei bare når kontoen stemmer og saken fortsatt er tilgjengelig. Cookien beholdes ved utlogging; et besøk fra en annen konto erstatter den. Nettleseren må tillate cookies.
 - **Sesjon:** CSRF-token på alle skjemaer, ny sesjons-ID ved inn- og utlogging, `HttpOnly`- og `SameSite`-cookie.
 - **Tilgang:** kunder ser bare egne saker og vedlegg. Ukjente og utilgjengelige saker gir samme 404.
 - **Visning:** all tekst escapes før den skrives ut i HTML. Feltlengder, kategorier og statuser valideres på serveren.
@@ -284,6 +318,8 @@ php tests/users.php
 php tests/tickets.php
 php tests/mail.php
 php tests/attachments.php
+php tests/ticket-list.php
+php tests/last-visited-ticket.php
 ```
 
 | Test | Hva den kontrollerer |
@@ -292,8 +328,10 @@ php tests/attachments.php
 | `tickets.php` | Roller, separate sesjoner, eierskap, historikk, vedlegg og samtidige endringer |
 | `mail.php` | Mottakere og innhold i varsler, passordlenker, begrensning og e-postfeil |
 | `attachments.php` | Originalnavn, UTF-8, filstier, lengdegrenser og trygge nedlastingsheadere |
+| `ticket-list.php` | Søk på navn, emne og saksnummer, statusfilter, sortering, norske tegn, ugyldig input og HTML-escaping i skjemaet |
+| `last-visited-ticket.php` | Cookieformat, kontobytte, at bare tilgjengelige saker vises, og HTML-escaping av emnet |
 
-Databasetestene bruker midlertidige tabeller og endrer ikke eksisterende kontoer eller saker.
+`ticket-list.php` og `last-visited-ticket.php` trenger ikke database. Databasetestene bruker midlertidige tabeller og endrer ikke eksisterende kontoer eller saker.
 E-post simuleres, så ingen meldinger sendes. Linjen «saksvarsel kunne ikke sendes» i
 `mail.php` er forventet: testen simulerer en SMTP-feil med vilje.
 

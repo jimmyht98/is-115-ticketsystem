@@ -180,6 +180,7 @@ på nytt i en database som allerede fungerer.
 4. PHP har en ZIP extension DLL, men er deaktivert i `php.ini`. For å aktivere det, åpne filen i en tekstredigeringsverktøy og finn denne linjen:
 
   ```sh
+  C:\xampp\php\php.ini
   ;extension=zip
   ```
 Fjern semikolon, lagre filen og kjør Windows PowerShell fra prosjektmappen, deretter kjør `composer install`.

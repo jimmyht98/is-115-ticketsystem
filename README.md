@@ -176,14 +176,21 @@ på nytt i en database som allerede fungerer.
 1. Legg mappen `is-115-ticketsystem` i XAMPPs `htdocs`-mappe.
 2. Kontroller opplastingsgrensene i `php.ini` og `my.cnf` (se
    [Teknologi og krav](#teknologi-og-krav)), og start deretter Apache og MySQL.
-3. Kjør `composer install` i prosjektmappen.
-4. Importer [database/schema.sql](database/schema.sql) i phpMyAdmin. Filen oppretter
+3. Kjør `composer install` i prosjektmappen. For Windows, last ned direkte her: `https://getcomposer.org/download/`. 
+4. PHP har en ZIP extension DLL, men er deaktivert i `php.ini`. For å aktivere det, åpne filen i en tekstredigeringsverktøy og finn denne linjen:
+
+  ```sh
+  ;extension=zip
+  ```
+Fjern semikolon, lagre filen og kjør Windows PowerShell fra prosjektmappen, deretter kjør `composer install`.
+
+5. Importer [database/schema.sql](database/schema.sql) i phpMyAdmin. Filen oppretter
    databasen `users` med alle tabeller.
-5. Kontroller tilkoblingsverdiene i [database/db_connection.php](database/db_connection.php).
-6. Kopier `config/mail.local.example.php` til `config/mail.local.php`.
-7. Installer og start Mailpit (Mac med Homebrew: `brew install mailpit`, deretter `mailpit`).
-8. Åpne nettsiden og registrer en kundekonto.
-9. Opprett en administrator fra terminalen:
+6. Kontroller tilkoblingsverdiene i [database/db_connection.php](database/db_connection.php).
+7. Kopier `config/mail.local.example.php` til `config/mail.local.php`.
+8. Installer og start Mailpit (Mac med Homebrew: `brew install mailpit`, deretter `mailpit`).
+9. Åpne nettsiden og registrer en kundekonto.
+10. Opprett en administrator fra terminalen:
 
    ```sh
    php scripts/create-admin.php support support@example.test
